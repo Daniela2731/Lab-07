@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.sp
 import androidx.room.Room
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScreenUser() {
     val context = LocalContext.current
@@ -24,81 +25,101 @@ fun ScreenUser() {
     var lastName by remember { mutableStateOf("") }
     var dataUser = remember { mutableStateOf("") }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
-    ) {
-        Spacer(Modifier.height(50.dp))
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Gestión de Usuarios") },
+                actions = {
+                    // Acción: Agregar Usuario
+                    IconButton(onClick = {
+                        val user = User(0, firstName, lastName)
+                        coroutineScope.launch {
+                            AgregarUsuario(user, dao)
+                            val data = getUsers(dao)
+                            dataUser.value = data
+                        }
+                        firstName = ""
+                        lastName = ""
+                    }) {
+                        Text("➕")
+                    }
 
-        // ID (solo lectura, siempre vacío porque es autogenerado en la BD)
-        OutlinedTextField(
-            value = id,
-            onValueChange = { id = it },
-            label = { Text("ID (auto)") },
-            readOnly = true,
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        // Nombre
-        OutlinedTextField(
-            value = firstName,
-            onValueChange = { firstName = it },
-            label = { Text("First Name") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        // Apellido
-        OutlinedTextField(
-            value = lastName,
-            onValueChange = { lastName = it },
-            label = { Text("Last Name") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(Modifier.height(16.dp))
-
-        // Botón agregar usuario
-        Button(
-            onClick = {
-                val user = User(0, firstName, lastName)
-                coroutineScope.launch {
-                    AgregarUsuario(user, dao)
+                    // Acción: Listar Usuarios
+                    IconButton(onClick = {
+                        coroutineScope.launch {
+                            val data = getUsers(dao)
+                            dataUser.value = data
+                        }
+                    }) {
+                        Text("📋")
+                    }
                 }
-                firstName = ""
-                lastName = ""
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Agregar Usuario", fontSize = 16.sp)
-        }
+            )
+        },
+        content = { padding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(16.dp)
+            ) {
+                Spacer(Modifier.height(16.dp))
 
-        Spacer(Modifier.height(8.dp))
+                // ID (solo lectura, autogenerado en BD)
+                OutlinedTextField(
+                    value = id,
+                    onValueChange = { id = it },
+                    label = { Text("ID (auto)") },
+                    readOnly = true,
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
 
-        // Botón listar usuarios
-        Button(
-            onClick = {
-                coroutineScope.launch {
-                    val data = getUsers(dao)
-                    dataUser.value = data
+                // Nombre
+                OutlinedTextField(
+                    value = firstName,
+                    onValueChange = { firstName = it },
+                    label = { Text("First Name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                // Apellido
+                OutlinedTextField(
+                    value = lastName,
+                    onValueChange = { lastName = it },
+                    label = { Text("Last Name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Spacer(Modifier.height(16.dp))
+
+                // Botón eliminar último usuario
+                Button(
+                    onClick = {
+                        coroutineScope.launch {
+                            EliminarUltimoUsuario(dao)
+                            val data = getUsers(dao)
+                            dataUser.value = data
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text("Eliminar Último Usuario", fontSize = 16.sp)
                 }
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Listar Usuarios", fontSize = 16.sp)
+
+                Spacer(Modifier.height(16.dp))
+
+                // Mostrar usuarios
+                Text(
+                    text = dataUser.value,
+                    fontSize = 18.sp
+                )
+            }
         }
-
-        Spacer(Modifier.height(16.dp))
-
-        // Mostrar usuarios
-        Text(
-            text = dataUser.value,
-            fontSize = 18.sp
-        )
-    }
+    )
 }
 
 // Función para crear la base de datos
@@ -127,5 +148,18 @@ suspend fun AgregarUsuario(user: User, dao: UserDao) {
         dao.insert(user)
     } catch (e: Exception) {
         Log.e("User", "Error insert: ${e.message}")
+    }
+}
+
+// Función para eliminar el último usuario
+suspend fun EliminarUltimoUsuario(dao: UserDao) {
+    try {
+        val lastUser = dao.getLastUser()
+        lastUser?.let {
+            dao.delete(it)
+            Log.i("User", "Usuario eliminado: ${it.uid} - ${it.firstName} ${it.lastName}")
+        }
+    } catch (e: Exception) {
+        Log.e("User", "Error delete: ${e.message}")
     }
 }
